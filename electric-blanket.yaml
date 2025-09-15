@@ -1,0 +1,52 @@
+substitutions:
+  device_name: shelly_dimmer2
+
+esphome:
+  name: ${device_name}
+
+esp8266:
+  board: esp01_1m
+
+# Normal WiFi, logger, api, ota here …
+
+# --- Temperature sensor ---
+sensor:
+  - platform: dallas
+    address: 0x1234567890abcdef  # replace with your sensor’s address
+    name: "Bed Temperature"
+    id: bed_temp
+
+# --- Shelly Dimmer 2 light ---
+light:
+  - platform: shelly_dimmer
+    name: "${device_name} Light"
+    id: heater_light
+
+# --- Bridge light into an output for climate.pid ---
+output:
+  - platform: template
+    id: heater_output
+    type: float
+    write_action:
+      - light.control:
+          id: heater_light
+          state: !lambda 'return state > 0;'
+          brightness: !lambda 'return state;'
+
+# --- PID Climate Controller ---
+climate:
+  - platform: pid
+    name: "${device_name} PID Thermostat"
+    sensor: bed_temp
+    default_target_temperature: 32 °C
+    heat_output: heater_output
+
+    control_parameters:
+      kp: 0.3      # proportional gain
+      ki: 0.05     # integral gain
+      kd: 0.0      # derivative gain
+
+    visual:
+      min_temperature: 15 °C
+      max_temperature: 38 °C
+      temperature_step: 0.5 °C
